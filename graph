@@ -1,0 +1,64 @@
+import geopandas as gpd
+import pandas as pd
+import matplotlib.pyplot as plt
+import zipfile
+import os
+
+# -----------------------------
+# USER INPUT: path to your zip
+# -----------------------------
+zip_path = "data/yearly_deforestation_biome.zip"
+
+# Find shapefile inside the zip
+with zipfile.ZipFile(zip_path, 'r') as z:
+    shp_files = [f for f in z.namelist() if f.endswith(".shp")]
+    if len(shp_files) == 0:
+        raise Exception("No shapefile found in ZIP")
+    shp_name = shp_files[0]
+
+# Read shapefile
+gdf = gpd.read_file(f"zip://{zip_path}!{shp_name}")
+
+# -----------------------------
+# Aggregate deforestation by year
+# -----------------------------
+df = gdf[["year", "area_km"]].copy()
+df["year"] = pd.to_numeric(df["year"], errors="coerce")
+df["area_km"] = pd.to_numeric(df["area_km"], errors="coerce")
+
+yearly_deforestation = (
+    df.groupby("year")["area_km"]
+    .sum()
+    .reset_index()
+    .sort_values("year")
+)
+
+# -----------------------------
+# Plot graph
+# -----------------------------
+plt.figure(figsize=(10,6))
+plt.plot(
+    yearly_deforestation["year"],
+    yearly_deforestation["area_km"],
+    marker="o",
+    linewidth=2
+)
+
+plt.title("Annual Deforestation in the Brazilian Amazon")
+plt.xlabel("Year")
+plt.ylabel("Deforestation Area (km²)")
+plt.grid(True)
+plt.tight_layout()
+
+# Save figure
+os.makedirs("outputs", exist_ok=True)
+plt.savefig("outputs/deforestation_by_year.png", dpi=300)
+
+# Save CSV
+yearly_deforestation.to_csv("outputs/deforestation_by_year.csv", index=False)
+
+# 🔥 SHOW GRAPH AUTOMATICALLY
+plt.show()
+
+print("Graph saved to outputs/deforestation_by_year.png")
+print("CSV saved to outputs/deforestation_by_year.csv")
